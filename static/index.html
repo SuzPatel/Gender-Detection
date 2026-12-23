@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GenderLens — Facial Gender Classification</title>
+  <meta name="description" content="Minimal real-time web interface deploying a lightweight Keras CNN for facial gender classification." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="GenderLens Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+            <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+            <path d="M16 20h2a2 2 0 0 0 2-2v-2" />
+            <circle cx="12" cy="10" r="3" />
+            <path d="M7.5 17a5.5 5.5 0 0 1 9 0" />
+          </svg>
+        </span>
+        <span class="brand-name">GenderLens</span>
+      </a>
+
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a href="#classifier" class="nav-link">Classifier</a>
+        <a href="#specs" class="nav-link">Model Specs</a>
+        <span id="statusPill" class="status-pill" data-state="loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">Checking model…</span>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="main-content">
+    <section class="hero container" aria-labelledby="hero-title">
+      <p class="hero-badge">Keras 3 CNN · Local Inference</p>
+      <h1 id="hero-title" class="hero-title">Facial Gender Classification</h1>
+      <p class="hero-subtitle">
+        Upload a portrait image or capture a live frame to run binary classification directly on your trained <code>gender_classification_cnn.keras</code> model.
+      </p>
+    </section>
+
+    <section id="classifier" class="container workspace" aria-label="Model inference workspace">
+      <!-- Left Card: Input Panel -->
+      <article class="card input-card">
+        <div class="card-header">
+          <h2 class="card-title">Input Image</h2>
+          <div class="tab-group" role="tablist" aria-label="Image input method">
+            <button
+              id="tabUpload"
+              class="tab-btn is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panelUpload"
+            >
+              Upload
+            </button>
+            <button
+              id="tabCamera"
+              class="tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panelCamera"
+              tabindex="-1"
+            >
+              Webcam
+            </button>
+          </div>
+        </div>
+
+        <!-- Upload Panel -->
+        <div id="panelUpload" class="tab-panel" role="tabpanel" aria-labelledby="tabUpload">
+          <div
+            id="dropzone"
+            class="dropzone"
+            tabindex="0"
+            role="button"
+            aria-label="Upload a portrait image by clicking or dragging a file here"
+          >
+            <input
+              id="fileInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/bmp"
+              hidden
+            />
+
+            <div id="dropzonePrompt" class="dropzone-prompt">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <p class="dropzone-heading">Drop a face portrait here</p>
+              <p class="dropzone-hint">or <span class="text-link">browse files</span> · JPG, PNG, WebP up to 10 MB</p>
+            </div>
+
+            <div id="previewContainer" class="preview-container is-hidden">
+              <img id="previewImage" class="preview-image" alt="Selected portrait preview" />
+              <span id="previewMeta" class="preview-meta"></span>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="predictBtn" class="btn btn-primary" type="button" disabled>
+              <span id="predictBtnLabel">Analyze Image</span>
+            </button>
+            <button id="clearBtn" class="btn btn-secondary" type="button" disabled>
+              Clear
+            </button>
+          </div>
+          <p class="helper-note">
+            Images are processed locally by the server and never stored. Best results come from tight, front-facing portraits.
+          </p>
+        </div>
+
+        <!-- Camera Panel -->
+        <div id="panelCamera" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tabCamera">
+          <div class="camera-stage">
+            <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+            <div class="camera-guide" aria-hidden="true"></div>
+            <div id="cameraOverlay" class="camera-overlay">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <p id="cameraOverlayText">Camera is off. Start webcam to capture a centered portrait.</p>
+            </div>
+          </div>
+          <canvas id="captureCanvas" hidden></canvas>
+
+          <div class="action-row">
+            <button id="startCameraBtn" class="btn btn-secondary" type="button">
+              Start Camera
+            </button>
+            <button id="captureBtn" class="btn btn-primary" type="button" disabled>
+              Capture &amp; Analyze
+            </button>
+          </div>
+          <p class="helper-note">
+            Center your face inside the frame guide. Automatic face detection crops tightly around your face before classification.
+          </p>
+        </div>
+      </article>
+
+      <!-- Right Card: Result Panel -->
+      <article class="card result-card" aria-live="polite" aria-atomic="true">
+        <div class="card-header">
+          <h2 class="card-title">Prediction Result</h2>
+          <span id="latencyBadge" class="latency-badge is-hidden"></span>
+        </div>
+
+        <!-- Empty State -->
+        <div id="stateEmpty" class="state-view state-empty">
+          <div class="state-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <h3 class="state-title">Waiting for an image</h3>
+          <p class="state-description">
+            Select a portrait photo or capture a webcam frame to view the predicted class and confidence breakdown.
+          </p>
+        </div>
+
+        <!-- Loading Skeleton State -->
+        <div id="stateLoading" class="state-view state-loading is-hidden" aria-label="Running model inference">
+          <div class="skeleton skeleton-pill"></div>
+          <div class="skeleton skeleton-hero"></div>
+          <div class="skeleton-group">
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-bar"></div>
+          </div>
+          <div class="skeleton-group">
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-bar"></div>
+          </div>
+          <div class="skeleton-meta-grid">
+            <div class="skeleton skeleton-tile"></div>
+            <div class="skeleton skeleton-tile"></div>
+          </div>
+        </div>
+
+        <!-- Error State -->
+        <div id="stateError" class="state-view state-error is-hidden" role="alert">
+          <div class="state-icon state-icon-error" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </div>
+          <h3 class="state-title">Analysis failed</h3>
+          <p id="errorMessage" class="state-description">Something went wrong while running inference.</p>
+          <button id="retryBtn" class="btn btn-secondary" type="button">Try Again</button>
+        </div>
+
+        <!-- Success State -->
+        <div id="stateSuccess" class="state-view state-success is-hidden">
+          <div class="prediction-summary">
+            <div class="summary-left">
+              <img id="cropPreview" class="crop-preview is-hidden" alt="Tight face crop analyzed by the model" />
+              <div>
+                <span class="result-eyebrow">Predicted Class</span>
+                <h3 id="resultLabel" class="result-label">—</h3>
+                <span id="faceStatusBadge" class="face-status-badge is-hidden"></span>
+              </div>
+            </div>
+            <span id="confidencePill" class="confidence-pill">—</span>
+          </div>
+
+          <div class="prob-list" role="group" aria-label="Class probabilities">
+            <div class="prob-item">
+              <div class="prob-row">
+                <span class="prob-name">Woman</span>
+                <span id="probWomanVal" class="prob-value">0.0%</span>
+              </div>
+              <div class="prob-track" role="progressbar" aria-label="Woman probability" aria-valuemin="0" aria-valuemax="100" id="probWomanTrack">
+                <div id="probWomanBar" class="prob-fill"></div>
+              </div>
+            </div>
+
+            <div class="prob-item">
+              <div class="prob-row">
+                <span class="prob-name">Man</span>
+                <span id="probManVal" class="prob-value">0.0%</span>
+              </div>
+              <div class="prob-track" role="progressbar" aria-label="Man probability" aria-valuemin="0" aria-valuemax="100" id="probManTrack">
+                <div id="probManBar" class="prob-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <dl class="meta-grid">
+            <div class="meta-tile">
+              <dt>Raw Sigmoid (TTA)</dt>
+              <dd id="metaRawScore">—</dd>
+            </div>
+            <div class="meta-tile">
+              <dt>Input Tensor</dt>
+              <dd id="metaInputTensor">128 × 128 × 3</dd>
+            </div>
+            <div class="meta-tile">
+              <dt>Original Size</dt>
+              <dd id="metaOriginalSize">—</dd>
+            </div>
+            <div class="meta-tile">
+              <dt>Calibrated Threshold</dt>
+              <dd id="metaThreshold">0.45</dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+    </section>
+
+    <!-- Model Specs Section -->
+    <section id="specs" class="container specs-section" aria-labelledby="specs-title">
+      <div class="section-header">
+        <h2 id="specs-title" class="section-title">Model Specifications</h2>
+        <p class="section-subtitle">Architecture and preprocessing metadata loaded directly from the backend.</p>
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card">
+          <span class="stat-label">Architecture</span>
+          <span id="specFormat" class="stat-value">Sequential CNN</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Trainable Params</span>
+          <span id="specParams" class="stat-value">109,889</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Input Resolution</span>
+          <span id="specInput" class="stat-value">128 × 128 RGB</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Runtime Backend</span>
+          <span id="specBackend" class="stat-value">Keras 3</span>
+        </article>
+      </div>
+
+      <div class="card layer-card">
+        <h3 class="layer-heading">Network Pipeline</h3>
+        <ol id="layerList" class="layer-list">
+          <li class="layer-item">
+            <span class="layer-name">Loading model architecture…</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>GenderLens · Deploying <code>gender_classification_cnn.keras</code></p>
+      <p class="footer-note">Binary classifier trained on 2,307 face images (1,173 Man / 1,134 Woman).</p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
+

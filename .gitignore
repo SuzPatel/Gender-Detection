@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Raw dataset & archives (large local files)
+Data/
+PRAICP-1001-GenderDetc.zip
+
+# OS & Office temp files
+.DS_Store
+Thumbs.db
+~$*
+*.log
